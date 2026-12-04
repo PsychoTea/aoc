@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "/Users/ben/Documents/aoc/day1/puzzle/puzzle.csproj": {}
+    "/Users/ben/Documents/aoc/2025/day1/puzzle/puzzle.csproj": {}
   },
   "projects": {
-    "/Users/ben/Documents/aoc/day1/puzzle/puzzle.csproj": {
+    "/Users/ben/Documents/aoc/2025/day1/puzzle/puzzle.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "/Users/ben/Documents/aoc/day1/puzzle/puzzle.csproj",
+        "projectUniqueName": "/Users/ben/Documents/aoc/2025/day1/puzzle/puzzle.csproj",
         "projectName": "puzzle",
-        "projectPath": "/Users/ben/Documents/aoc/day1/puzzle/puzzle.csproj",
+        "projectPath": "/Users/ben/Documents/aoc/2025/day1/puzzle/puzzle.csproj",
         "packagesPath": "/Users/ben/.nuget/packages/",
-        "outputPath": "/Users/ben/Documents/aoc/day1/puzzle/obj/",
+        "outputPath": "/Users/ben/Documents/aoc/2025/day1/puzzle/obj/",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "/Users/ben/.nuget/NuGet/NuGet.Config"
