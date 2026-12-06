@@ -37,7 +37,7 @@ class Grid:
 
     @classmethod
     def with_input(cls, lines: list[str]) -> Grid:
-        grid = Grid()
+        grid = cls()
 
         # Create new nodes and connect them together
         for line in lines:
@@ -65,6 +65,9 @@ class Grid:
         n = Node(value)
         self.all_nodes.append(n)
         return n
+
+    def find_with_value(self, value: int) -> Node:
+        return [x for x in self.all_nodes if x.value == value][0]
 
     # Search for length of path between two nodes with BFS
     def find_with_node(self, start: Node, end: Node) -> int | None:
@@ -102,6 +105,21 @@ class Grid:
                     queue.append(neighbour)
 
         return [x for x in distances if distances[x] == max_distance]
+
+    def bfs_distances(self, start: Node) -> dict[Node, int]:
+        distances = {start: 0}
+        queue = deque([start])
+
+        while queue:
+            node = queue.popleft()
+            distance = distances[node]
+
+            for neighbour in node.nodes:
+                if neighbour not in distances:
+                    distances[neighbour] = distance + 1
+                    queue.append(neighbour)
+
+        return distances
 
     def find_grid_size(self) -> int:
         corners = self.get_corners()
@@ -143,14 +161,143 @@ class Grid:
         return sorted(search_nodes, key=lambda x: search_nodes[x], reverse=True)[0]
 
 
+class Vector2:
+    x: int
+    y: int
+
+    def __init__(self, x: int, y: int):
+        self.x = x
+        self.y = y
+
+    def __str__(self) -> str:
+        return f"Vector2({self.x}, {self.y})"
+
+    def __repr__(self) -> str:
+        return str(self)
+
+    def __eq__(self, value: object) -> bool:
+        if isinstance(value, Vector2):
+            return self.x == value.x and self.y == value.y
+
+        return False
+
+    def __add__(self, other: Vector2) -> Vector2:
+        return Vector2(self.x + other.x, self.y + other.y)
+
+    def __sub__(self, other: Vector2) -> Vector2:
+        return Vector2(self.x - other.x, self.y - other.y)
+
+    def apply_rot(self, rot: int, flip: bool) -> Vector2:
+        x, y = self.x, self.y
+
+        if flip:
+            x = -x
+
+        match rot:
+            case 0:
+                return Vector2(x, y)
+            case 90:
+                return Vector2(-y, x)
+            case 180:
+                return Vector2(-x, -y)
+            case 270:
+                return Vector2(y, -x)
+            case _:
+                raise Exception("Fuck")
+
+
+class OrderedGrid:
+    grid: Grid
+    distancesA: dict[Node, int]
+    distasncesB: dict[Node, int]
+    side_length: int
+
+    def __init__(self, grid: Grid):
+        self.grid = grid
+
+        corners = self.grid.get_corners()
+
+        self.side_length = self.grid.find_grid_size() - 1
+
+        cornerA = corners[0]
+        self.distancesA = grid.bfs_distances(cornerA)
+
+        cornerB = [
+            x
+            for x in self.distancesA
+            if x in corners and self.distancesA[x] == self.side_length
+        ][0]
+
+        self.distancesB = grid.bfs_distances(cornerB)
+
+    def coords_for_node(self, node: Node) -> Vector2:
+        x = (self.distancesA[node] - self.distancesB[node] + self.side_length) // 2
+        y = self.distancesA[node] - x
+
+        return Vector2(x, y)
+
+    def determine_rotation(
+        self, known_locs: dict[int, Vector2]
+    ) -> tuple[int, bool, Vector2]:
+        node1 = self.grid.find_node(1)
+        node2 = self.grid.find_node(2)
+        node3 = self.grid.find_node(3)
+
+        if node1 is None or node2 is None or node3 is None:
+            raise Exception("Node is None!")
+
+        coords1 = self.coords_for_node(node1)
+        coords2 = self.coords_for_node(node2)
+        coords3 = self.coords_for_node(node3)
+
+        win_rot = 0
+        win_flip = False
+        win_offset = Vector2(0, 0)
+
+        for flip in [False, True]:
+            for rot in [0, 90, 180, 270]:
+                coords1_r = coords1.apply_rot(rot, flip)
+                coords2_r = coords2.apply_rot(rot, flip)
+                coords3_r = coords3.apply_rot(rot, flip)
+
+                offset = known_locs[1] - coords1_r
+
+                if (coords2_r + offset) == known_locs[2] and (
+                    coords3_r + offset
+                ) == known_locs[3]:
+                    return (rot, flip, offset)
+
+        raise Exception("Failed to find valid orientation!")
+
+
 lines = []
 with open(sys.argv[1], "r") as f:
     lines = f.readlines()
 
 grid = Grid.with_input(lines)
 
+# part 1
 middle_node = grid.get_middle_node()
+print(f"part 1: {middle_node}")
 
-print(middle_node)
+assert middle_node.value == 256 or middle_node.value == 6
 
-assert middle_node.value == 256
+# part 2
+LOCS = {1: Vector2(47, 30), 2: Vector2(29, 59), 3: Vector2(56, 35)}
+
+ordered_grid = OrderedGrid(grid)
+
+rot, flip, offset = ordered_grid.determine_rotation(LOCS)
+
+target_node = grid.find_node(2026)
+
+if target_node is None:
+    raise Exception("Unable to find 2026 node!")
+
+coords_target = ordered_grid.coords_for_node(target_node)
+coords_target_r = coords_target.apply_rot(rot, flip)
+coords_target_r += offset
+
+print(f"part2: {coords_target_r}")
+
+assert coords_target_r == Vector2(36, 57)
