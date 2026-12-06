@@ -27,71 +27,48 @@ class Microwave:
         self.value = 0
         self.limit = limit
 
+    def _set_value(self, value: int) -> bool:
+        if self.limit >= 0 and value > self.limit:
+            return False
+
+        self.value = value
+        return True
+
     def reset(self) -> None:
         self.value = 0
 
     def append(self, value: int) -> bool:
-        new_value = (self.value * 10) + value
-
-        if self.limit >= 0 and new_value > self.limit:
-            return False
-
-        self.value = new_value
-        return True
+        return self._set_value((self.value * 10) + value)
 
     def multiply(self, value: int) -> bool:
-        new_value = self.value * value
-
-        if self.limit >= 0 and new_value > self.limit:
-            return False
-
-        self.value = new_value
-        return True
+        return self._set_value(self.value * value)
 
     def divide(self, value: int) -> bool:
-        new_value = math.floor(self.value / value)
-
-        if self.limit >= 0 and new_value > self.limit:
-            return False
-
-        self.value = new_value
-        return True
+        return self._set_value(self.value // value)
 
     def replace(self, v1: int, v2: int) -> bool:
         new_value = int(str(self.value).replace(str(v1), str(v2)))
-
-        if self.limit >= 0 and new_value > self.limit:
-            return False
-
-        self.value = new_value
-        return True
+        return self._set_value(new_value)
 
     def octal(self) -> bool:
         o = oct(self.value)
-        new_value = int(o[2:])
-
-        if self.limit >= 0 and new_value > self.limit:
-            return False
-
-        self.value = new_value
-        return True
+        return self._set_value(int(o[2:]))
 
     def backspace(self) -> bool:
-        new_value = math.floor(self.value / 10)
-
-        if self.limit >= 0 and new_value > self.limit:
-            return False
-
-        self.value = new_value
-        return True
+        return self._set_value(self.value // 10)
 
 
 class FuncWrapper:
+    """Simple wrapper around the operation's `Callable` with a name field."""
+
     call: Callable | None = None
     name: str
 
-    def __init__(self, type: FuncType, values: list[int]):
+    def __init__(self, type: FuncType, values: list[int] | None = None):
         self.name = f"{type.value}"
+
+        if values is None:
+            values = []
 
         if values:
             self.name += f": {[str(x) for x in values]}"
@@ -132,76 +109,57 @@ class Driver:
     def __init__(self, operations: str):
         self.operations = []
 
+        # Parse input operations
         for op in operations.split(" "):
-            op = op.replace("[", "").replace("]", "")
+            op = op.strip("[]")
 
             if "*" in op:
                 value = int(op[1:])
-                w = FuncWrapper(FuncType.MULTIPLY, [value])
-                self.operations.append(w)
+                self.operations.append(FuncWrapper(FuncType.MULTIPLY, [value]))
                 continue
 
             if "/" in op:
                 value = int(op[1:])
-                w = FuncWrapper(FuncType.DIVIDE, [value])
-                self.operations.append(w)
+                self.operations.append(FuncWrapper(FuncType.DIVIDE, [value]))
                 continue
 
             if "->" in op:
                 sides = op.split("->")
-                w = FuncWrapper(FuncType.REPLACE, [int(x) for x in sides])
-                self.operations.append(w)
+                params = [int(x) for x in sides]
+                self.operations.append(FuncWrapper(FuncType.REPLACE, params))
                 continue
 
             if op == "oct":
-                self.operations.append(FuncWrapper(FuncType.OCTAL, []))
+                self.operations.append(FuncWrapper(FuncType.OCTAL))
                 continue
 
             if op == "bksp":
-                self.operations.append(FuncWrapper(FuncType.BACKSPACE, []))
+                self.operations.append(FuncWrapper(FuncType.BACKSPACE))
                 continue
 
             value = int(op)
-            w = FuncWrapper(FuncType.APPEND, [value])
-            self.operations.append(w)
+            self.operations.append(FuncWrapper(FuncType.APPEND, [value]))
 
-    def find_max_3(self) -> int:
+    def find_with_max_ops(self, max_ops: int) -> int:
         results: dict[int, list[str] | None] = {}
 
         m = Microwave()
 
         results[0] = None
 
-        for op1 in self.operations:
-            m.reset()
+        for length in range(1, max_ops + 1):
+            for ops in itertools.product(self.operations, repeat=length):
+                m.reset()
 
-            op1.execute(m)
+                for op in ops:
+                    op.execute(m)
 
-            if m.value not in results:
-                results[m.value] = [op1.name]
-
-        for op1, op2 in itertools.product(self.operations, repeat=2):
-            m.reset()
-
-            op1.execute(m)
-            op2.execute(m)
-
-            if m.value not in results:
-                results[m.value] = [op1.name, op2.name]
-
-        for op1, op2, op3 in itertools.product(self.operations, repeat=3):
-            m.reset()
-
-            op1.execute(m)
-            op2.execute(m)
-            op3.execute(m)
-
-            if m.value not in results:
-                results[m.value] = [op1.name, op2.name, op3.name]
+                if m.value not in results:
+                    results[m.value] = [op.name for op in ops]
 
         return sum(results.keys())
 
-    def process(self, results: set[int], microwave: Microwave) -> list[Microwave]:
+    def _process(self, results: set[int], microwave: Microwave) -> list[Microwave]:
         children: list[Microwave] = []
 
         for op in self.operations:
@@ -221,7 +179,7 @@ class Driver:
 
         return children
 
-    def find_unlimited(self, limit: int) -> int:
+    def find_with_limit(self, limit: int) -> int:
         # Perform a depth first search, saving each state we reach,
         # and breaking if we find a state we already explored
 
@@ -236,7 +194,7 @@ class Driver:
         while stack:
             item = stack.pop()
 
-            stack.extend(self.process(results, item))
+            stack.extend(self._process(results, item))
 
         return sum(results)
 
@@ -249,12 +207,11 @@ print(f"ops: '{operations}'")
 
 driver = Driver(operations)
 
-part1 = driver.find_max_3()
-
+part1 = driver.find_with_max_ops(3)
 print(f"part 1: {part1}")
-assert part1 == 22560 or part1 == 4268
 
-part2 = driver.find_unlimited(9999)
+part2 = driver.find_with_limit(9999)
 print(f"part 2: {part2}")
 
+assert part1 == 22560 or part1 == 4268
 assert part2 == 35332647 or part2 == 38494475
